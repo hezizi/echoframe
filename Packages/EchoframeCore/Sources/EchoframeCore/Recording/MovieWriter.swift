@@ -45,6 +45,9 @@ public final class MovieWriter: @unchecked Sendable {
     /// 写入中途失败时回调一次（在追加样本的队列上），参数是错误说明。
     public var onFailure: ((String) -> Void)?
 
+    // 仍用 macOS 27 标记为弃用的 add / expectsMediaDataInRealTime / isReadyForMoreMediaData / markAsFinished。
+    // 试过换成新的 inputReceiver(for:) + appendImmediately：被拒的样本只抛错、写入器不进入失败状态，
+    // 失败后收尾会一直不返回（failureIsReportedOnce 失败、finishAfterFailureKeepsWrittenPart 卡住），先不迁移。
     public init(url: URL, container: MovieContainer, width: Int, height: Int) throws {
         self.url = url
         writer = try AVAssetWriter(outputURL: url, fileType: container.fileType)
@@ -60,8 +63,6 @@ public final class MovieWriter: @unchecked Sendable {
         writer.add(videoInput)
         writer.add(audioInput)
     }
-
-    public var hasStarted: Bool { startTime != nil }
 
     public func appendVideo(_ sample: CMSampleBuffer) {
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
