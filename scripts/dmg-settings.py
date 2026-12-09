@@ -34,5 +34,5 @@ show_icon_preview = False
 icon_locations = {
     app_name: (170, 200),
     "Applications": (470, 200),
-    readme_name: (540, 360),
+    readme_name: (515, 360),
 }

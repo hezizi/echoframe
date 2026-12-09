@@ -8,13 +8,14 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum Layout {
-    /// 窗口可视区约 640×500，画面都排在这里面。
+    /// 窗口可视区约 640×500，画面都排在这里面。图标连同名字的范围（Finder 会多留一些边）
+    /// 超出可视区就会出现滚动条，说明文件的名字最长，离右边和下边都要留够距离。
     static let window = CGSize(width: 640, height: 500)
     /// 整张背景画得比窗口大很多：用户拉大窗口或 Finder 能滚动时，露出来的也是深色而不是白底。
     static let canvas = CGSize(width: 1200, height: 900)
     static let app = CGPoint(x: 170, y: 200)
     static let applications = CGPoint(x: 470, y: 200)
-    static let readme = CGPoint(x: 540, y: 360)
+    static let readme = CGPoint(x: 515, y: 360)
     /// Finder 画的图标名字，中线在图标中心下方约 80 点（120 点图标，13 号字，按实际截图量的）。
     static let labelOffset: CGFloat = 80
 }
@@ -130,7 +131,7 @@ func render(scale: CGFloat) -> CGImage {
 
     // 两排名字下面的光带：上排横贯两个图标；下排只在右边，左边的快捷键提示留在深色上。
     drawLabelBand(in: ctx, scale: scale, centerY: Layout.app.y + Layout.labelOffset, xs: [0, 90, 550, 640])
-    drawLabelBand(in: ctx, scale: scale, centerY: Layout.readme.y + Layout.labelOffset, xs: [380, 460, 640, 700])
+    drawLabelBand(in: ctx, scale: scale, centerY: Layout.readme.y + Layout.labelOffset, xs: [355, 435, 640, 700])
 
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)

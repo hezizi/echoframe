@@ -36,7 +36,7 @@
 - Create（生成物，提交）: `scripts/dmg/background.png`（640×560）、`scripts/dmg/background@2x.png`（1280×1120）
 
 **Interfaces:**
-- Produces: `swift run DMGBackgroundGenerator <输出目录>` 写出上述两张 PNG；布局常量（背景 640×560，窗口可视区约 640×500，图标 120，声影中心 (170,200)，应用程序中心 (470,200)，说明文件中心 (540,360)，坐标原点左上）与任务 2 的 dmg-settings.py 一致。
+- Produces: `swift run DMGBackgroundGenerator <输出目录>` 写出上述两张 PNG；布局常量（背景 640×560，窗口可视区约 640×500，图标 120，声影中心 (170,200)，应用程序中心 (470,200)，说明文件中心 (515,360)，坐标原点左上）与任务 2 的 dmg-settings.py 一致。
 
 - [ ] **Step 1:** 写生成器：渐变底；白色取景角框住声影的图标和名字（和 `EchoIcon` 同款圆角折线）；两图标之间红点 + 4 道逐渐变淡的声波弧；顶部标题、底部提示用 CoreText 绘制（PingFang SC）；名字那一行画柔边横向光带（#6E7790，黑字白字对比度都约 4.5）。
 - [ ] **Step 2:** 运行 `cd Packages/EchoframeCore && swift run DMGBackgroundGenerator ../../scripts/dmg`，预期打印已生成两张图；用 Read 看 PNG 确认画面。
