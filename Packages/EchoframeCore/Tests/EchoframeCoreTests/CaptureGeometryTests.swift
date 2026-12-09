@@ -63,3 +63,9 @@ private let leftUpperScreen = CGRect(x: -1920, y: 982, width: 1920, height: 1080
     #expect(CaptureGeometry.isAcceptable(CGRect(x: 0, y: 0, width: 31, height: 200)) == false)
     #expect(CaptureGeometry.isAcceptable(CGRect(x: 0, y: 0, width: 32, height: 32)) == true)
 }
+
+@Test func coversWholeDisplay() {
+    let size = CGSize(width: 1512, height: 982)
+    #expect(CaptureGeometry.coversWholeDisplay(CGRect(x: 0, y: 0, width: 1512, height: 982), displaySize: size))
+    #expect(!CaptureGeometry.coversWholeDisplay(CGRect(x: 0, y: 0, width: 1512, height: 900), displaySize: size))
+}

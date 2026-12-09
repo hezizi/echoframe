@@ -109,18 +109,22 @@ final class RecorderController {
                 Task { @MainActor in self?.send(.stopRequested(.captureError(message))) }
             }
 
-            let frame = RecordingFrameWindow(selectionGlobalRect: CaptureGeometry.globalRect(
-                fromDisplayLocal: selection.rectInDisplay, screenFrame: selection.screenFrame))
-            frame.show()
+            let globalRect = CaptureGeometry.globalRect(fromDisplayLocal: selection.rectInDisplay,
+                                                        screenFrame: selection.screenFrame)
+            // 整屏录制时红框只会画在屏幕外，不建这个窗口，免得在全屏游戏上多盖一层透明窗口。
+            let frame = CaptureGeometry.coversWholeDisplay(selection.rectInDisplay,
+                                                           displaySize: selection.screenFrame.size)
+                ? nil : RecordingFrameWindow(selectionGlobalRect: globalRect)
+            frame?.show()
             if preferences.demoMode {
                 // 圆圈窗口不放进排除列表：它必须被录进视频。
-                let highlighter = ClickHighlighter(selectionGlobalRect: frame.selectionGlobalRect)
+                let highlighter = ClickHighlighter(selectionGlobalRect: globalRect)
                 highlighter.start()
                 clickHighlighter = highlighter
             }
             let capture = CaptureSession(
                 selection: selection, showsCursor: preferences.demoMode,
-                excludedWindowNumbers: [frame.windowNumber], writer: writer,
+                excludedWindowNumbers: frame.map { [$0.windowNumber] } ?? [], writer: writer,
                 onError: { [weak self] in self?.send(.stopRequested(.captureError($0))) }
             )
             self.writer = writer

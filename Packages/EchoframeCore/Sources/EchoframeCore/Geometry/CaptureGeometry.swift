@@ -46,6 +46,11 @@ public enum CaptureGeometry {
         return (w, h)
     }
 
+    /// 选区是否就是整块屏幕（显示器内坐标）。这时选区外侧没有地方画红框。
+    public static func coversWholeDisplay(_ rect: CGRect, displaySize: CGSize) -> Bool {
+        rect == CGRect(origin: .zero, size: displaySize)
+    }
+
     public static func isAcceptable(_ rect: CGRect) -> Bool {
         rect.width >= minimumSelectionPoints && rect.height >= minimumSelectionPoints
     }
