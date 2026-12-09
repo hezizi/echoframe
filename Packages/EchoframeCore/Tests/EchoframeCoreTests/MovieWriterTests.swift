@@ -139,3 +139,17 @@ func readsAllVideoSamples(_ asset: AVURLAsset) async throws -> Bool {
     let result = try #require(try await w.finish())
     #expect(abs(result.duration - 2.0) <= 0.05)
 }
+
+/// 录到一半写入失败：已经落盘的部分（每 5 秒一段）要作为结果交回，而不是报"没有文件"。
+@Test(.timeLimit(.minutes(1))) func finishAfterFailureKeepsWrittenPart() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    feed(w, video: 0..<5.5, audio: 0..<5.5)
+    w.appendVideo(makeVideoSample(width: 320, height: 240, seconds: 0.1))   // 时间倒退 → 写入器失败
+    let result = try #require(try await w.finish())
+    #expect(result.url == url)
+    #expect(FileManager.default.fileExists(atPath: url.path))
+    let duration = try await AVURLAsset(url: url).load(.duration).seconds
+    print("finishAfterFailure: playable duration = \(duration)")
+    #expect(duration >= 4.9)
+}

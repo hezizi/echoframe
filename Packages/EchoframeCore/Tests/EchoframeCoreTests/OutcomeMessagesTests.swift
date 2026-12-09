@@ -43,3 +43,12 @@ private let file = URL(filePath: "/Users/u/Movies/声影/Echoframe-20261209-1530
     #expect(OutcomeMessages.hotKeyUnavailable
             == OutcomeMessage(title: "声影 · 快捷键 ⌥⌘R 被占用", body: "可以从菜单栏图标开始录制。", revealURL: nil))
 }
+
+@Test func failureWithoutFileStillShowsReason() {
+    let e = OutcomeMessages.forOutcome(.init(fileURL: nil, duration: 0, reason: .captureError("磁盘已满")))
+    #expect(e == OutcomeMessage(title: "声影 · 录制出错，已停止", body: "这次录制没有生成文件。\n磁盘已满", revealURL: nil))
+    let d = OutcomeMessages.forOutcome(.init(fileURL: nil, duration: 0, reason: .diskFull))
+    #expect(d == OutcomeMessage(title: "声影 · 磁盘空间不足，已停止录制", body: "这次录制没有生成文件。", revealURL: nil))
+    let q = OutcomeMessages.forOutcome(.init(fileURL: nil, duration: 0, reason: .quitting))
+    #expect(q.title == "声影 · 没有录到画面")
+}

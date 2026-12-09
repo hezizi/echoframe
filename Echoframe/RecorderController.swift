@@ -21,6 +21,8 @@ final class RecorderController {
     private let systemEvents = SystemEvents()
     private var elapsedTimer: Timer?
     private var startTask: Task<Void, Never>?
+    /// 开始失败的原因；停止请求已在等待时，用它代替"没有录到画面"。
+    private var startFailure: String?
     private lazy var selectionOverlay = SelectionOverlayController(
         onConfirm: { [weak self] in self?.send(.selectionConfirmed($0)) },
         onCancel: { [weak self] in self?.send(.selectionCancelled) }
@@ -92,6 +94,7 @@ final class RecorderController {
     // MARK: - 录制
 
     private func startRecording(_ selection: Selection) async {
+        startFailure = nil
         do {
             try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
             let container = MovieWriter.recordingContainer
@@ -134,6 +137,7 @@ final class RecorderController {
             frameWindow = nil
             capture = nil
             writer = nil
+            startFailure = error.localizedDescription
             send(.recordingStartFailed(error.localizedDescription))
         }
     }
@@ -155,7 +159,9 @@ final class RecorderController {
         frameWindow?.close()
         frameWindow = nil
 
-        var outcome = RecordingOutcome(fileURL: nil, duration: 0, reason: reason)
+        var outcome = RecordingOutcome(fileURL: nil, duration: 0,
+                                       reason: startFailure.map { .captureError($0) } ?? reason)
+        startFailure = nil
         if let writer {
             do {
                 if let result = try await writer.finish(endTime: stopTime) {

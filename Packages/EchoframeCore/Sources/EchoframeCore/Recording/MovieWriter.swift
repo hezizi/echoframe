@@ -87,6 +87,16 @@ public final class MovieWriter: @unchecked Sendable {
         lastAudioEnd = max(lastAudioEnd ?? end, end)
     }
 
+    /// 写入中途失败后，已经落盘的分段通常仍能播放：能播放就按实际可播放时长交回，否则删掉。
+    private func salvageAfterFailure() async -> MovieWriterResult? {
+        let playable = try? await AVURLAsset(url: url).load(.duration).seconds
+        if let playable, playable > 0 {
+            return MovieWriterResult(url: url, duration: playable)
+        }
+        try? FileManager.default.removeItem(at: url)
+        return nil
+    }
+
     /// 结尾比最后一帧晚时，把最后一帧在结尾时刻再写一次，让播放器把静止画面显示到结尾。
     private func appendHoldFrame(at end: CMTime, after last: CMTime) async {
         guard end - last > CMTime(value: 1, timescale: CMTimeScale(EncodingSettings.frameRate)),
@@ -108,7 +118,7 @@ public final class MovieWriter: @unchecked Sendable {
         onFailure?(writer.error?.localizedDescription ?? "写入录像文件失败")
     }
 
-    /// 没收到过画面时删除文件并返回 nil。
+    /// 没收到过画面时删除文件并返回 nil；中途写入失败时交回已经落盘、能播放的部分。
     ///
     /// - Parameter endTime: 停止录制的时刻（与样本 PTS 同一时钟）。屏幕静止时系统不再送新帧，
     ///   传入它才能保留最后一帧之后的静止部分；会话结束于最后一帧、声音结束、endTime 三者中最晚的那个。
@@ -118,6 +128,9 @@ public final class MovieWriter: @unchecked Sendable {
             try? FileManager.default.removeItem(at: url)
             return nil
         }
+        if writer.status == .failed {
+            return await salvageAfterFailure()
+        }
         let end = [last, lastAudioEnd, endTime].compactMap { $0 }.max()!
         await appendHoldFrame(at: end, after: last)
         videoInput.markAsFinished()
@@ -125,7 +138,8 @@ public final class MovieWriter: @unchecked Sendable {
         writer.endSession(atSourceTime: end)
         await writer.finishWriting()
         if writer.status == .failed {
-            throw writer.error ?? CocoaError(.fileWriteUnknown)
+            // 失败可能在收尾时才显现；同样交回已落盘能播放的部分。
+            return await salvageAfterFailure()
         }
         return MovieWriterResult(url: url, duration: (end - start).seconds)
     }

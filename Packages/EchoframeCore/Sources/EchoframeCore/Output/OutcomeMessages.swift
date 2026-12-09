@@ -16,24 +16,23 @@ public struct OutcomeMessage: Equatable, Sendable {
 /// 声影的全部通知文案。
 public enum OutcomeMessages {
     public static func forOutcome(_ outcome: RecordingOutcome) -> OutcomeMessage {
-        guard let url = outcome.fileURL else {
-            return OutcomeMessage(title: "声影 · 没有录到画面", body: "这次录制没有生成文件。", revealURL: nil)
-        }
-        let name = url.lastPathComponent
-        let duration = DurationText.spoken(outcome.duration)
-        let saved = "已保存 \(name)（\(duration)）"
+        let stopTitle: String
         switch outcome.reason {
         case .user, .quitting:
-            return OutcomeMessage(title: "声影 · 已保存（\(duration)）", body: name, revealURL: url)
-        case .diskFull:
-            return OutcomeMessage(title: "声影 · 磁盘空间不足，已停止录制", body: saved, revealURL: url)
-        case .displayChanged:
-            return OutcomeMessage(title: "声影 · 屏幕设置有变化，已停止录制", body: saved, revealURL: url)
-        case .sleepOrLock:
-            return OutcomeMessage(title: "声影 · 屏幕锁定或睡眠，已停止录制", body: saved, revealURL: url)
-        case .captureError(let detail):
-            return OutcomeMessage(title: "声影 · 录制出错，已停止", body: "\(saved)\n\(detail)", revealURL: url)
+            guard let url = outcome.fileURL else {
+                return OutcomeMessage(title: "声影 · 没有录到画面", body: "这次录制没有生成文件。", revealURL: nil)
+            }
+            let duration = DurationText.spoken(outcome.duration)
+            return OutcomeMessage(title: "声影 · 已保存（\(duration)）", body: url.lastPathComponent, revealURL: url)
+        case .diskFull: stopTitle = "声影 · 磁盘空间不足，已停止录制"
+        case .displayChanged: stopTitle = "声影 · 屏幕设置有变化，已停止录制"
+        case .sleepOrLock: stopTitle = "声影 · 屏幕锁定或睡眠，已停止录制"
+        case .captureError: stopTitle = "声影 · 录制出错，已停止"
         }
+        var body = outcome.fileURL.map { "已保存 \($0.lastPathComponent)（\(DurationText.spoken(outcome.duration))）" }
+            ?? "这次录制没有生成文件。"
+        if case .captureError(let detail) = outcome.reason { body += "\n\(detail)" }
+        return OutcomeMessage(title: stopTitle, body: body, revealURL: outcome.fileURL)
     }
 
     public static let diskFullBeforeStart = OutcomeMessage(
