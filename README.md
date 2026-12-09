@@ -166,6 +166,14 @@ scripts/install.sh   # 构建 Release 版，装到 /Applications 并打开
 scripts/release.sh   # 构建 Release 版，打包成 dist/Echoframe-版本号.dmg
 ```
 
+DMG 打开后的窗口布局由 [dmgbuild](https://github.com/dmgbuild/dmgbuild) 写入，配置在 `scripts/dmg-settings.py`。`scripts/release.sh` 第一次运行时会联网把它装进 `build/dmgbuild-venv`。窗口背景图 `scripts/dmg/background*.png` 由程序生成，改了图案或布局后重新生成：
+
+```bash
+cd Packages/EchoframeCore && swift run DMGBackgroundGenerator ../../scripts/dmg
+```
+
+背景里的图标位置要和 `scripts/dmg-settings.py` 的 `icon_locations` 保持一致。
+
 发新版：
 
 1. 改 `Config/Base.xcconfig` 里的 `MARKETING_VERSION`，`CURRENT_PROJECT_VERSION` 加 1，提交。

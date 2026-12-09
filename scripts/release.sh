@@ -40,7 +40,6 @@ if grep -aqF "$HOME" "$exe"; then
   exit 1
 fi
 
-ln -s /Applications "$staging/Applications"
 cat > "$staging/打不开时看这里.txt" <<'EOF'
 声影没有经过苹果公证，第一次打开会提示无法验证开发者。
 
@@ -56,10 +55,21 @@ xattr -dr com.apple.quarantine /Applications/Echoframe.app
 在 系统设置 → 隐私与安全性 → 屏幕录制 里，把「声影」先关掉再打开，然后退出并重新打开声影。
 EOF
 
+# 用 dmgbuild 写 Finder 窗口布局和背景图，第一次运行时装进 build/dmgbuild-venv。
+dmgbuild=build/dmgbuild-venv/bin/dmgbuild
+if [ ! -x "$dmgbuild" ]; then
+  python3 -m venv build/dmgbuild-venv
+  build/dmgbuild-venv/bin/pip install --quiet --disable-pip-version-check dmgbuild==2.0.0
+fi
+
 mkdir -p dist
 dmg="dist/Echoframe-$version.dmg"
 rm -f "$dmg"
-hdiutil create -quiet -volname "声影 $version" -srcfolder "$staging" -format UDZO -fs APFS "$dmg"
+"$dmgbuild" -s scripts/dmg-settings.py \
+  -D app="$staging/Echoframe.app" \
+  -D readme="$staging/打不开时看这里.txt" \
+  -D background=scripts/dmg/background.png \
+  "声影 $version" "$dmg" >/dev/null
 
 echo "已生成 $dmg"
 shasum -a 256 "$dmg"
