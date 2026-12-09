@@ -35,3 +35,26 @@ private let bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
 @Test func clickToleranceIsThreePoints() {
     #expect(SelectionEditing.clickTolerance == 3)
 }
+
+/// 拖角把选区缩小时停在 32×32，不会小到被当成误操作而整个消失。
+@Test func resizeStopsAtMinimumSize() {
+    let r = SelectionEditing.resize(CGRect(x: 100, y: 100, width: 200, height: 200), handle: .bottomRight,
+                                    to: CGPoint(x: 110, y: 120), within: bounds)
+    #expect(r == CGRect(x: 100, y: 100, width: 32, height: 32))
+}
+
+@Test func resizeTopLeftStopsAtMinimumSize() {
+    let r = SelectionEditing.resize(CGRect(x: 100, y: 100, width: 200, height: 200), handle: .topLeft,
+                                    to: CGPoint(x: 300, y: 290), within: bounds)
+    #expect(r == CGRect(x: 268, y: 268, width: 32, height: 32))
+}
+
+/// 固定的那个角贴着屏幕边、往屏幕外没有 32 pt 的空间时，选区留在屏幕内。
+@Test func resizeMinimumStaysOnScreen() {
+    let r = SelectionEditing.resize(CGRect(x: 900, y: 700, width: 100, height: 100), handle: .bottomRight,
+                                    to: CGPoint(x: 1000, y: 800), within: bounds)
+    #expect(r == CGRect(x: 900, y: 700, width: 100, height: 100))
+    let s = SelectionEditing.resize(CGRect(x: 0, y: 0, width: 100, height: 100), handle: .topLeft,
+                                    to: CGPoint(x: 100, y: 100), within: bounds)
+    #expect(s == CGRect(x: 68, y: 68, width: 32, height: 32))
+}
