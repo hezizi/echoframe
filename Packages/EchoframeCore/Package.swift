@@ -12,6 +12,7 @@ let package = Package(
         .target(name: "EchoframeTestSupport", dependencies: ["EchoframeCore"]),
         .executableTarget(name: "CrashProbe", dependencies: ["EchoframeCore", "EchoframeTestSupport"]),
         .executableTarget(name: "IconGenerator", dependencies: ["EchoframeCore"]),
+        .executableTarget(name: "DMGBackgroundGenerator"),
         .testTarget(
             name: "EchoframeCoreTests",
             dependencies: ["EchoframeCore", "EchoframeTestSupport", "CrashProbe"]
