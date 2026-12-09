@@ -1,0 +1,25 @@
+name: Echoframe
+options:
+  bundleIdPrefix: local.echoframe
+  deploymentTarget:
+    macOS: "27.0"
+packages:
+  EchoframeCore:
+    path: Packages/EchoframeCore
+targets:
+  Echoframe:
+    type: application
+    platform: macOS
+    sources:
+      - Echoframe
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    dependencies:
+      - package: EchoframeCore
+    info:
+      path: Echoframe/Info.plist
+      properties:
+        CFBundleDisplayName: 声影
+        CFBundleName: Echoframe
+        LSUIElement: true

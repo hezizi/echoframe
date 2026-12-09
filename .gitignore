@@ -1,2 +1,7 @@
 .DS_Store
 .superpowers/
+Echoframe.xcodeproj/
+Echoframe/Info.plist
+build/
+Packages/EchoframeCore/.build/
+Config/Local.xcconfig
