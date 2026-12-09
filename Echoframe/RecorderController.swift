@@ -62,8 +62,10 @@ final class RecorderController {
             return .terminateNow
         }
         if actions.isEmpty {
-            // 正在收尾（保存上一段录像），稍后再退出即可。
-            return .terminateCancel
+            // 正在保存录像：等保存完、状态机发出 terminateApp 后再回复。
+            // 不取消退出，否则关机或注销会被声影打断。
+            terminationPending = true
+            return .terminateLater
         }
         terminationPending = true
         actions.forEach(perform)

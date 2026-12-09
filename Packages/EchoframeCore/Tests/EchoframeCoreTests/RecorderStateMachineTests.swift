@@ -127,3 +127,23 @@ private func finishing(_ reason: StopReason = .user) -> RecorderStateMachine {
     #expect(m.handle(.finished(outcome)) == [])
     #expect(m.state == .idle)
 }
+
+/// 正在保存时要求退出（比如关机）：不取消退出，等保存完、发出通知后再退出。
+@Test func quitWhileFinishingTerminatesAfterSave() {
+    var m = finishing()
+    #expect(m.handle(.quitRequested) == [])
+    #expect(m.state == .finishing(.user))
+    #expect(m.handle(.finished(outcome)) == [.notify(OutcomeMessages.forOutcome(outcome)), .terminateApp])
+    #expect(m.state == .idle)
+}
+
+/// 上一次在保存时要求过退出，不应影响下一次录制的收尾。
+@Test func quitRequestIsForgottenAfterTerminating() {
+    var m = finishing()
+    _ = m.handle(.quitRequested)
+    _ = m.handle(.finished(outcome))
+    _ = m.handle(ok)
+    _ = m.handle(.selectionConfirmed(sel))
+    _ = m.handle(ok)
+    #expect(m.handle(.finished(outcome)) == [.notify(OutcomeMessages.forOutcome(outcome))])
+}

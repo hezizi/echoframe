@@ -46,6 +46,8 @@ public enum RecorderAction: Equatable, Sendable {
 /// 所有入口只发事件；返回要执行的动作，由 App 执行。表里没有的组合一律忽略。
 public struct RecorderStateMachine: Sendable {
     public private(set) var state: RecorderState = .idle
+    /// 保存途中收到了退出请求（比如关机）：保存完再退出。
+    private var quitAfterFinishing = false
 
     public init() {}
 
@@ -82,10 +84,15 @@ public struct RecorderStateMachine: Sendable {
             state = .idle
             return [.notify(OutcomeMessages.startFailed(detail))]
 
+        case (.finishing, .quitRequested):
+            quitAfterFinishing = true
+            return []
         case (.finishing(let reason), .finished(let outcome)):
             state = .idle
+            let quit = reason == .quitting || quitAfterFinishing
+            quitAfterFinishing = false
             let notify = RecorderAction.notify(OutcomeMessages.forOutcome(outcome))
-            return reason == .quitting ? [notify, .terminateApp] : [notify]
+            return quit ? [notify, .terminateApp] : [notify]
 
         default:
             return []
