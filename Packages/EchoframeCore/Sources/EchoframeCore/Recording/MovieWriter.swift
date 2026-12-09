@@ -55,7 +55,8 @@ public final class MovieWriter: @unchecked Sendable {
     public func appendVideo(_ sample: CMSampleBuffer) {
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
         if startTime == nil {
-            guard writer.startWriting() else { return }
+            // 只在全新状态下开头；开头失败后不能再调 startWriting（AVFoundation 会抛异常）。
+            guard writer.status == .unknown, writer.startWriting() else { return reportFailureIfNeeded() }
             writer.startSession(atSourceTime: pts)
             startTime = pts
         }

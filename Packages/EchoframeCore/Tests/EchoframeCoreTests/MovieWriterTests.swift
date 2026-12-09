@@ -105,3 +105,17 @@ func readsAllVideoSamples(_ asset: AVURLAsset) async throws -> Bool {
     feed(w, video: 0.5..<1.0, audio: 0.5..<1.0)
     #expect(reports.count == 1)
 }
+
+/// 写入器根本开不了头（目标目录在第一帧前被删）时，不崩溃、只报告一次失败、不留文件。
+@Test func startWritingFailureIsReportedNotCrash() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    var reports: [String] = []
+    w.onFailure = { reports.append($0) }
+    try FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    w.appendVideo(makeVideoSample(width: 320, height: 240, seconds: 0))
+    w.appendVideo(makeVideoSample(width: 320, height: 240, seconds: 1.0 / 60))
+    w.appendAudio(makeAudioSample(seconds: 0.01, frameCount: 1024))
+    #expect(reports.count == 1)
+    #expect(try await w.finish() == nil)
+}
