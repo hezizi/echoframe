@@ -3,7 +3,8 @@ import CoreMedia
 import CoreVideo
 
 /// 一帧纯灰色 32BGRA 画面，PTS = seconds，时长 1/60 秒。
-public func makeVideoSample(width: Int, height: Int, seconds: Double) -> CMSampleBuffer {
+/// withDuration 为 false 时不带时长（ScreenCaptureKit 给的画面就是这样）。
+public func makeVideoSample(width: Int, height: Int, seconds: Double, withDuration: Bool = true) -> CMSampleBuffer {
     var pixelBuffer: CVPixelBuffer?
     let attrs = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
     CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attrs, &pixelBuffer)
@@ -15,7 +16,7 @@ public func makeVideoSample(width: Int, height: Int, seconds: Double) -> CMSampl
     var format: CMVideoFormatDescription?
     CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pb, formatDescriptionOut: &format)
     var timing = CMSampleTimingInfo(
-        duration: CMTime(value: 1, timescale: 60),
+        duration: withDuration ? CMTime(value: 1, timescale: 60) : .invalid,
         presentationTimeStamp: CMTime(seconds: seconds, preferredTimescale: 600_000),
         decodeTimeStamp: .invalid
     )
