@@ -12,6 +12,10 @@ final class RecorderController {
     private let log = Logger(subsystem: "local.echoframe.app", category: "recorder")
     /// applicationShouldTerminate 返回了 .terminateLater，等收尾完成后再回复。
     private var terminationPending = false
+    private lazy var selectionOverlay = SelectionOverlayController(
+        onConfirm: { [weak self] in self?.send(.selectionConfirmed($0)) },
+        onCancel: { [weak self] in self?.send(.selectionCancelled) }
+    )
 
     init(statusItem: StatusItemController, notifier: Notifier, preferences: Preferences) {
         self.statusItem = statusItem
@@ -65,7 +69,11 @@ final class RecorderController {
             } else {
                 NSApp.terminate(nil)
             }
-        case .showSelection, .hideSelection, .startRecording, .stopRecording:
+        case .showSelection:
+            selectionOverlay.show()
+        case .hideSelection:
+            selectionOverlay.hide()
+        case .startRecording, .stopRecording:
             log.info("TODO \(String(describing: action), privacy: .public)")
         }
     }
