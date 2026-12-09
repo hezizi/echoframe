@@ -42,6 +42,13 @@ public enum OutcomeMessages {
         OutcomeMessage(title: "声影 · 无法开始录制", body: detail, revealURL: nil)
     }
 
+    public static func loginItemFailed(_ detail: String) -> OutcomeMessage {
+        OutcomeMessage(title: "声影 · 无法设置登录时打开", body: detail, revealURL: nil)
+    }
+
+    public static let loginItemNeedsApproval = OutcomeMessage(
+        title: "声影 · 需要允许登录时打开", body: "请在「系统设置 → 通用 → 登录项」里允许声影。", revealURL: nil)
+
     public static let hotKeyUnavailable = OutcomeMessage(
         title: "声影 · 快捷键 ⌥⌘R 被占用", body: "可以从菜单栏图标开始录制。", revealURL: nil)
 }

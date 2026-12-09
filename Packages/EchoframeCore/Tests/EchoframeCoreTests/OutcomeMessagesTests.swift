@@ -52,3 +52,10 @@ private let file = URL(filePath: "/Users/u/Movies/声影/Echoframe-20261209-1530
     let q = OutcomeMessages.forOutcome(.init(fileURL: nil, duration: 0, reason: .quitting))
     #expect(q.title == "声影 · 没有录到画面")
 }
+
+@Test func loginItemMessages() {
+    #expect(OutcomeMessages.loginItemFailed("x")
+            == OutcomeMessage(title: "声影 · 无法设置登录时打开", body: "x", revealURL: nil))
+    #expect(OutcomeMessages.loginItemNeedsApproval
+            == OutcomeMessage(title: "声影 · 需要允许登录时打开", body: "请在「系统设置 → 通用 → 登录项」里允许声影。", revealURL: nil))
+}

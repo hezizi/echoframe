@@ -4,6 +4,13 @@ import ServiceManagement
 enum LoginItem {
     static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
 
+    /// 已登记，但系统要求用户在「登录项」里手动允许。
+    static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
+
+    static func openSystemSettings() {
+        SMAppService.openSystemSettingsLoginItems()
+    }
+
     static func setEnabled(_ on: Bool) throws {
         if on {
             try SMAppService.mainApp.register()

@@ -20,7 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(
             preferences: preferences,
             onToggle: { [weak self] in self?.controller.toggle() },
-            onQuit: { NSApp.terminate(nil) } // 退出逻辑全部走 applicationShouldTerminate
+            onQuit: { NSApp.terminate(nil) }, // 退出逻辑全部走 applicationShouldTerminate
+            onMessage: { notifier.post($0) }
         )
         controller = RecorderController(statusItem: statusItem, notifier: notifier, preferences: preferences)
         hotKey = HotKey { [weak self] in self?.controller.toggle() }

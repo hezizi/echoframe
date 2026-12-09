@@ -12,14 +12,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let preferences: Preferences
     private let onToggle: () -> Void
     private let onQuit: () -> Void
+    private let onMessage: (OutcomeMessage) -> Void
     private var isRecording = false
     private let idleImage = StatusIconImage.idle()
     private let recordingImage = StatusIconImage.recording()
 
-    init(preferences: Preferences, onToggle: @escaping () -> Void, onQuit: @escaping () -> Void) {
+    init(preferences: Preferences, onToggle: @escaping () -> Void, onQuit: @escaping () -> Void,
+         onMessage: @escaping (OutcomeMessage) -> Void) {
         self.preferences = preferences
         self.onToggle = onToggle
         self.onQuit = onQuit
+        self.onMessage = onMessage
         super.init()
         buildMenu()
         statusItem.button?.imagePosition = .imageLeading
@@ -91,7 +94,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func loginChosen() {
-        try? LoginItem.setEnabled(!LoginItem.isEnabled)
+        do {
+            try LoginItem.setEnabled(!LoginItem.isEnabled)
+        } catch {
+            onMessage(OutcomeMessages.loginItemFailed(error.localizedDescription))
+            return
+        }
+        if LoginItem.needsApproval {
+            onMessage(OutcomeMessages.loginItemNeedsApproval)
+            LoginItem.openSystemSettings()
+        }
     }
 
     @objc private func folderChosen() {
