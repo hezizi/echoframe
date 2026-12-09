@@ -119,3 +119,23 @@ func readsAllVideoSamples(_ asset: AVURLAsset) async throws -> Bool {
     #expect(reports.count == 1)
     #expect(try await w.finish() == nil)
 }
+
+/// 画面静止时没有新帧：停止时刻之前的静止部分也要保留，时长按停止时刻算。
+@Test func staticScreenKeepsTail() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    w.appendVideo(makeVideoSample(width: 320, height: 240, seconds: 0))
+    let result = try #require(try await w.finish(endTime: CMTime(seconds: 3, preferredTimescale: 600)))
+    #expect(abs(result.duration - 3.0) <= 0.05)
+    #expect(abs(try await AVURLAsset(url: url).load(.duration).seconds - 3.0) <= 0.1)
+}
+
+/// 最后一帧之后声音还在继续：时长算到声音结束。
+@Test func audioAfterLastFrameKeepsTail() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    w.appendVideo(makeVideoSample(width: 320, height: 240, seconds: 0))
+    feed(w, video: nil, audio: 0..<2)
+    let result = try #require(try await w.finish())
+    #expect(abs(result.duration - 2.0) <= 0.05)
+}

@@ -1,4 +1,5 @@
 import AppKit
+import CoreMedia
 import EchoframeCore
 import os
 
@@ -140,6 +141,8 @@ final class RecorderController {
     private func stopRecording(_ reason: StopReason) async {
         await startTask?.value   // 开始还没完成时先等它
         startTask = nil
+        // ScreenCaptureKit 的样本时间戳用主机时钟；屏幕静止时没有新帧，用停止时刻保住结尾。
+        let stopTime = CMClockGetTime(CMClockGetHostTimeClock())
         elapsedTimer?.invalidate()
         elapsedTimer = nil
         diskTimer?.invalidate()
@@ -155,7 +158,7 @@ final class RecorderController {
         var outcome = RecordingOutcome(fileURL: nil, duration: 0, reason: reason)
         if let writer {
             do {
-                if let result = try await writer.finish() {
+                if let result = try await writer.finish(endTime: stopTime) {
                     outcome.fileURL = result.url
                     outcome.duration = result.duration
                 }

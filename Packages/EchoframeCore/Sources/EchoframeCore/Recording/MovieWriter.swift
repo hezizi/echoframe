@@ -29,6 +29,9 @@ public final class MovieWriter: @unchecked Sendable {
     private let audioInput: AVAssetWriterInput
     private var startTime: CMTime?
     private var lastVideoTime: CMTime?
+    private var lastAudioEnd: CMTime?
+    /// 最后写入的一帧，用来在停止时补出静止的结尾。
+    private var lastVideoSample: CMSampleBuffer?
     private var failureReported = false
 
     /// 写入中途失败时回调一次（在追加样本的队列上），参数是错误说明。
@@ -61,7 +64,12 @@ public final class MovieWriter: @unchecked Sendable {
             startTime = pts
         }
         guard writer.status == .writing, videoInput.isReadyForMoreMediaData else { return reportFailureIfNeeded() }
-        if videoInput.append(sample) { lastVideoTime = pts } else { reportFailureIfNeeded() }
+        if videoInput.append(sample) {
+            lastVideoTime = pts
+            lastVideoSample = sample
+        } else {
+            reportFailureIfNeeded()
+        }
     }
 
     public func appendAudio(_ sample: CMSampleBuffer) {
@@ -69,7 +77,29 @@ public final class MovieWriter: @unchecked Sendable {
         guard writer.status == .writing else { return reportFailureIfNeeded() }
         guard CMSampleBufferGetPresentationTimeStamp(sample) >= start else { return }
         guard audioInput.isReadyForMoreMediaData else { return }
-        if !audioInput.append(sample) { reportFailureIfNeeded() }
+        guard audioInput.append(sample) else { return reportFailureIfNeeded() }
+        var duration = CMSampleBufferGetDuration(sample)
+        if !duration.isValid {
+            duration = CMTime(value: CMTimeValue(CMSampleBufferGetNumSamples(sample)),
+                              timescale: CMTimeScale(EncodingSettings.audioSampleRate))
+        }
+        let end = CMSampleBufferGetPresentationTimeStamp(sample) + duration
+        lastAudioEnd = max(lastAudioEnd ?? end, end)
+    }
+
+    /// 结尾比最后一帧晚时，把最后一帧在结尾时刻再写一次，让播放器把静止画面显示到结尾。
+    private func appendHoldFrame(at end: CMTime, after last: CMTime) async {
+        guard end - last > CMTime(value: 1, timescale: CMTimeScale(EncodingSettings.frameRate)),
+              let sample = lastVideoSample, writer.status == .writing else { return }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: end, decodeTimeStamp: .invalid)
+        var copy: CMSampleBuffer?
+        guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: sample, sampleTimingEntryCount: 1,
+                                                     sampleTimingArray: &timing, sampleBufferOut: &copy) == noErr,
+              let copy else { return }
+        for _ in 0..<50 where !videoInput.isReadyForMoreMediaData {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        if videoInput.isReadyForMoreMediaData { videoInput.append(copy) }
     }
 
     private func reportFailureIfNeeded() {
@@ -79,19 +109,24 @@ public final class MovieWriter: @unchecked Sendable {
     }
 
     /// 没收到过画面时删除文件并返回 nil。
-    public func finish() async throws -> MovieWriterResult? {
+    ///
+    /// - Parameter endTime: 停止录制的时刻（与样本 PTS 同一时钟）。屏幕静止时系统不再送新帧，
+    ///   传入它才能保留最后一帧之后的静止部分；会话结束于最后一帧、声音结束、endTime 三者中最晚的那个。
+    public func finish(endTime: CMTime? = nil) async throws -> MovieWriterResult? {
         guard let start = startTime, let last = lastVideoTime else {
             if writer.status == .writing { writer.cancelWriting() }
             try? FileManager.default.removeItem(at: url)
             return nil
         }
+        let end = [last, lastAudioEnd, endTime].compactMap { $0 }.max()!
+        await appendHoldFrame(at: end, after: last)
         videoInput.markAsFinished()
         audioInput.markAsFinished()
-        writer.endSession(atSourceTime: last)
+        writer.endSession(atSourceTime: end)
         await writer.finishWriting()
         if writer.status == .failed {
             throw writer.error ?? CocoaError(.fileWriteUnknown)
         }
-        return MovieWriterResult(url: url, duration: (last - start).seconds)
+        return MovieWriterResult(url: url, duration: (end - start).seconds)
     }
 }
