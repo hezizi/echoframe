@@ -22,4 +22,6 @@ targets:
       properties:
         CFBundleDisplayName: 声影
         CFBundleName: Echoframe
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
