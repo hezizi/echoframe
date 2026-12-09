@@ -7,6 +7,8 @@ final class SelectionOverlayController {
     private let onConfirm: (Selection) -> Void
     private let onCancel: () -> Void
     private var overlays: [(screen: NSScreen, window: OverlayWindow, view: SelectionView)] = []
+    /// 框选前在前台的应用（游戏、浏览器），框选结束后把焦点还给它。
+    private var previousApp: NSRunningApplication?
 
     init(onConfirm: @escaping (Selection) -> Void, onCancel: @escaping () -> Void) {
         self.onConfirm = onConfirm
@@ -15,6 +17,8 @@ final class SelectionOverlayController {
 
     func show() {
         hide()
+        let front = NSWorkspace.shared.frontmostApplication
+        previousApp = front == .current ? nil : front
         for screen in NSScreen.screens {
             let window = OverlayWindow(frame: screen.frame, acceptsMouse: true)
             let view = SelectionView(frame: CGRect(origin: .zero, size: screen.frame.size))
@@ -36,6 +40,8 @@ final class SelectionOverlayController {
     func hide() {
         overlays.forEach { $0.window.close() }
         overlays.removeAll()
+        previousApp?.activate()
+        previousApp = nil
     }
 
     private func clearSelections(except keep: SelectionView?) {
