@@ -79,10 +79,13 @@ final class RecorderController {
         case .notify(let message):
             notifier.post(message)
         case .terminateApp:
-            if terminationPending {
-                NSApp.reply(toApplicationShouldTerminate: true)
-            } else {
-                NSApp.terminate(nil)
+            // 「已保存」通知是异步交给系统的，先等它送出去（最多 1 秒）再退出，免得丢掉。
+            notifier.whenAllPosted(timeout: 1) { [terminationPending] in
+                if terminationPending {
+                    NSApp.reply(toApplicationShouldTerminate: true)
+                } else {
+                    NSApp.terminate(nil)
+                }
             }
         case .showSelection:
             selectionOverlay.show()
