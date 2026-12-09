@@ -2,6 +2,7 @@
 // 录到第 12 秒被 SIGKILL 后，.mp4 和 .mov 都能播放，时长都是 10.1 秒（只丢最后一段未落盘的部分）。
 // 因此录制直接写最终的 .mp4，不需要先写 .mov 再转换（不需要 Remuxer）。
 import AVFoundation
+import os
 
 public enum MovieContainer: String, Sendable {
     case mp4, mov
@@ -33,6 +34,11 @@ public final class MovieWriter: @unchecked Sendable {
     /// 最后写入的一帧，用来在停止时补出静止的结尾。
     private var lastVideoSample: CMSampleBuffer?
     private var failureReported = false
+    // 诊断：最近写入的样本和第一帧/第一块声音的格式，写入失败时一起记到日志里。
+    private let log = Logger(subsystem: "local.echoframe.app", category: "writer")
+    private var recent: [String] = []
+    private var loggedVideoFormat = false
+    private var loggedAudioFormat = false
 
     /// 写入中途失败时回调一次（在追加样本的队列上），参数是错误说明。
     public var onFailure: ((String) -> Void)?
@@ -57,6 +63,10 @@ public final class MovieWriter: @unchecked Sendable {
 
     public func appendVideo(_ sample: CMSampleBuffer) {
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+        if !loggedVideoFormat {
+            loggedVideoFormat = true
+            log.info("first video \(Self.describe(sample), privacy: .public)")
+        }
         if startTime == nil {
             // 只在全新状态下开头；开头失败后不能再调 startWriting（AVFoundation 会抛异常）。
             guard writer.status == .unknown, writer.startWriting() else { return reportFailureIfNeeded() }
@@ -64,7 +74,9 @@ public final class MovieWriter: @unchecked Sendable {
             startTime = pts
         }
         guard writer.status == .writing, videoInput.isReadyForMoreMediaData else { return reportFailureIfNeeded() }
-        if videoInput.append(sample) {
+        let ok = videoInput.append(sample)
+        remember("V", sample, ok)
+        if ok {
             lastVideoTime = pts
             lastVideoSample = sample
         } else {
@@ -73,11 +85,17 @@ public final class MovieWriter: @unchecked Sendable {
     }
 
     public func appendAudio(_ sample: CMSampleBuffer) {
+        if !loggedAudioFormat {
+            loggedAudioFormat = true
+            log.info("first audio \(Self.describe(sample), privacy: .public)")
+        }
         guard let start = startTime else { return }
         guard writer.status == .writing else { return reportFailureIfNeeded() }
         guard CMSampleBufferGetPresentationTimeStamp(sample) >= start else { return }
-        guard audioInput.isReadyForMoreMediaData else { return }
-        guard audioInput.append(sample) else { return reportFailureIfNeeded() }
+        guard audioInput.isReadyForMoreMediaData else { return remember("A-drop", sample, false) }
+        let ok = audioInput.append(sample)
+        remember("A", sample, ok)
+        guard ok else { return reportFailureIfNeeded() }
         var duration = CMSampleBufferGetDuration(sample)
         if !duration.isValid {
             duration = CMTime(value: CMTimeValue(CMSampleBufferGetNumSamples(sample)),
@@ -112,9 +130,44 @@ public final class MovieWriter: @unchecked Sendable {
         if videoInput.isReadyForMoreMediaData { videoInput.append(copy) }
     }
 
+    private func remember(_ kind: String, _ sample: CMSampleBuffer, _ ok: Bool) {
+        let start = startTime ?? .zero
+        let pts = (CMSampleBufferGetPresentationTimeStamp(sample) - start).seconds
+        let dur = CMSampleBufferGetDuration(sample).seconds
+        recent.append(String(format: "%@ %.4f d=%.4f n=%d %@", kind, pts, dur, CMSampleBufferGetNumSamples(sample), ok ? "ok" : "FAIL"))
+        if recent.count > 30 { recent.removeFirst() }
+    }
+
+    private static func describe(_ sample: CMSampleBuffer) -> String {
+        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+        let dur = CMSampleBufferGetDuration(sample)
+        var info = "pts=\(pts.value)/\(pts.timescale) dur=\(dur.value)/\(dur.timescale) n=\(CMSampleBufferGetNumSamples(sample))"
+        if let fmt = CMSampleBufferGetFormatDescription(sample) {
+            if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fmt)?.pointee {
+                info += " asbd rate=\(asbd.mSampleRate) ch=\(asbd.mChannelsPerFrame) flags=\(asbd.mFormatFlags) bpf=\(asbd.mBytesPerFrame)"
+            } else {
+                let d = CMVideoFormatDescriptionGetDimensions(fmt)
+                info += " video \(d.width)x\(d.height) sub=\(CMFormatDescriptionGetMediaSubType(fmt))"
+            }
+        }
+        return info
+    }
+
+    private func logFailure(_ phase: String) {
+        var chain: [String] = []
+        var err = writer.error as NSError?
+        while let e = err {
+            chain.append("\(e.domain) \(e.code) \(e.userInfo[NSLocalizedFailureReasonErrorKey] ?? "")")
+            err = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        log.error("writer failed (\(phase, privacy: .public)): \(chain.joined(separator: " <- "), privacy: .public)")
+        log.error("lastVideo=\((self.lastVideoTime.map { ($0 - (self.startTime ?? .zero)).seconds } ?? -1), privacy: .public) lastAudioEnd=\((self.lastAudioEnd.map { ($0 - (self.startTime ?? .zero)).seconds } ?? -1), privacy: .public) recent:\n\(self.recent.joined(separator: "\n"), privacy: .public)")
+    }
+
     private func reportFailureIfNeeded() {
         guard writer.status == .failed, !failureReported else { return }
         failureReported = true
+        logFailure("append")
         onFailure?(writer.error?.localizedDescription ?? "写入录像文件失败")
     }
 
@@ -139,6 +192,7 @@ public final class MovieWriter: @unchecked Sendable {
         await writer.finishWriting()
         if writer.status == .failed {
             // 失败可能在收尾时才显现；同样交回已落盘能播放的部分。
+            if !failureReported { failureReported = true; logFailure("finish") }
             return await salvageAfterFailure()
         }
         return MovieWriterResult(url: url, duration: (end - start).seconds)
