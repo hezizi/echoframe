@@ -14,9 +14,28 @@ macOS 自带的录屏（⌘⇧5）录不到系统声音，要录就得装虚拟�
 ## 系统要求
 
 - Apple Silicon 的 Mac，macOS 27 及以上
-- 只在自己的 Mac 上用：没有签名公证，不能直接发给别人安装
 
-## 安装
+## 下载安装
+
+1. 在 [Releases](https://github.com/hezizi/echoframe/releases) 下载最新的 `Echoframe-版本号.dmg`，双击打开。
+2. 把「声影」拖进「应用程序」文件夹。
+3. 第一次打开会提示无法验证开发者，因为声影没有经过苹果公证。点「完成」，然后打开 系统设置 → 隐私与安全性，拉到最下面点「仍要打开」，输入密码确认。
+
+   也可以在终端里运行这行，然后正常双击打开：
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Echoframe.app
+   ```
+
+更新时下载新的 DMG，同样拖进「应用程序」替换旧版，第一次打开同样要点「仍要打开」。声影不会自动检查更新。
+
+声影用的是匿名签名，每个版本的签名都不同，所以**更新后屏幕录制权限需要重新打开**：系统设置里「声影」的开关可能还显示为打开，但已经失效。把它关掉再打开，然后退出并重新打开声影。也可以在终端里清掉旧的授权，再按 ⌥⌘R 重新授权：
+
+```bash
+tccutil reset ScreenCapture io.github.hezizi.echoframe
+```
+
+## 从源码安装
 
 需要完整的 Xcode（App Store 免费下载）和 Homebrew。
 
@@ -144,7 +163,14 @@ macOS 大约每月会弹窗问一次是否继续允许声影录屏，点允许�
 scripts/test.sh      # 单元测试（Swift 包 EchoframeCore）
 scripts/build.sh     # 生成 Xcode 项目并构建 Debug 版；CONFIG=Release 构建发布版
 scripts/install.sh   # 构建 Release 版，装到 /Applications 并打开
+scripts/release.sh   # 构建 Release 版，打包成 dist/Echoframe-版本号.dmg
 ```
+
+发新版：
+
+1. 改 `Config/Base.xcconfig` 里的 `MARKETING_VERSION`，`CURRENT_PROJECT_VERSION` 加 1，提交。
+2. 运行 `scripts/release.sh`。
+3. 打 tag（如 `v1.0.0`）并推送，在 GitHub 上新建 Release，选这个 tag，把 DMG 拖进附件。
 
 `Echoframe.xcodeproj` 由 XcodeGen 根据 `project.yml` 生成，不进 git。想用 Xcode 调试时，先跑一次 `scripts/build.sh` 或 `xcodegen generate`，再打开它。
 
