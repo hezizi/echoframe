@@ -12,6 +12,11 @@ final class RecorderController {
     private let log = Logger(subsystem: "local.echoframe.app", category: "recorder")
     /// applicationShouldTerminate 返回了 .terminateLater，等收尾完成后再回复。
     private var terminationPending = false
+    private var writer: MovieWriter?
+    private var capture: CaptureSession?
+    private var frameWindow: RecordingFrameWindow?
+    private var elapsedTimer: Timer?
+    private var startTask: Task<Void, Never>?
     private lazy var selectionOverlay = SelectionOverlayController(
         onConfirm: { [weak self] in self?.send(.selectionConfirmed($0)) },
         onCancel: { [weak self] in self?.send(.selectionCancelled) }
@@ -73,8 +78,85 @@ final class RecorderController {
             selectionOverlay.show()
         case .hideSelection:
             selectionOverlay.hide()
-        case .startRecording, .stopRecording:
-            log.info("TODO \(String(describing: action), privacy: .public)")
+        case .startRecording(let selection):
+            startTask = Task { await startRecording(selection) }
+        case .stopRecording(let reason):
+            Task { await stopRecording(reason) }
         }
+    }
+
+    // MARK: - 录制
+
+    private func startRecording(_ selection: Selection) async {
+        do {
+            try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+            let container = MovieWriter.recordingContainer
+            let url = RecordingNaming.uniqueFileURL(
+                in: outputDirectory,
+                baseName: RecordingNaming.baseName(for: Date(), timeZone: .current),
+                pathExtension: container.rawValue
+            ) { FileManager.default.fileExists(atPath: $0.path) }
+            let size = CaptureGeometry.outputPixelSize(for: selection.rectInDisplay, scale: selection.scale)
+            let writer = try MovieWriter(url: url, container: container, width: size.width, height: size.height)
+
+            let frame = RecordingFrameWindow(selectionGlobalRect: CaptureGeometry.globalRect(
+                fromDisplayLocal: selection.rectInDisplay, screenFrame: selection.screenFrame))
+            frame.show()
+            let capture = CaptureSession(
+                selection: selection, showsCursor: preferences.demoMode,
+                excludedWindowNumbers: [frame.windowNumber], writer: writer,
+                onError: { [weak self] in self?.send(.stopRequested(.captureError($0))) }
+            )
+            self.writer = writer
+            self.frameWindow = frame
+            self.capture = capture
+            try await capture.start()
+            startElapsedTimer()
+        } catch {
+            log.error("start failed: \(error.localizedDescription, privacy: .public)")
+            frameWindow?.close()
+            frameWindow = nil
+            capture = nil
+            writer = nil
+            send(.recordingStartFailed(error.localizedDescription))
+        }
+    }
+
+    private func stopRecording(_ reason: StopReason) async {
+        await startTask?.value   // 开始还没完成时先等它
+        startTask = nil
+        elapsedTimer?.invalidate()
+        elapsedTimer = nil
+        await capture?.stop()
+        capture = nil
+        frameWindow?.close()
+        frameWindow = nil
+
+        var outcome = RecordingOutcome(fileURL: nil, duration: 0, reason: reason)
+        if let writer {
+            do {
+                if let result = try await writer.finish() {
+                    outcome.fileURL = result.url
+                    outcome.duration = result.duration
+                }
+            } catch {
+                log.error("finish failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        writer = nil
+        statusItem.showIdle()
+        send(.finished(outcome))
+    }
+
+    private func startElapsedTimer() {
+        let startedAt = Date()
+        statusItem.showRecording(elapsed: 0)
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.statusItem.showRecording(elapsed: Date().timeIntervalSince(startedAt))
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        elapsedTimer = timer
     }
 }
