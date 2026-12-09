@@ -1,3 +1,6 @@
+// 崩溃恢复实测（CrashRecoveryTests，2026-12-09，macOS 27.2）：
+// 录到第 12 秒被 SIGKILL 后，.mp4 和 .mov 都能播放，时长都是 10.1 秒（只丢最后一段未落盘的部分）。
+// 因此录制直接写最终的 .mp4，不需要先写 .mov 再转换（不需要 Remuxer）。
 import AVFoundation
 
 public enum MovieContainer: String, Sendable {
@@ -17,7 +20,7 @@ public struct MovieWriterResult: Sendable, Equatable {
 /// - 第一帧画面的 PTS 是会话起点；起点之前（或会话开始前）的声音丢弃。
 /// - 输入暂时不接收数据时，直接丢弃该样本。
 public final class MovieWriter: @unchecked Sendable {
-    /// 录制时写入的容器。
+    /// 录制时写入的容器（由崩溃恢复测试决定，见文件顶部注释）。
     public static let recordingContainer: MovieContainer = .mp4
 
     private let url: URL
