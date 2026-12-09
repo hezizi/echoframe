@@ -7,10 +7,23 @@ enum Permissions {
         CGPreflightScreenCaptureAccess()
     }
 
+    private static let requestedKey = "screenRecordingRequested"
+
+    /// 启动时已经有权限，说明系统提示早就弹过了；记下来，以后没权限时直接显示说明窗口。
+    static func noteIfAlreadyGranted() {
+        if hasScreenRecording() { UserDefaults.standard.set(true, forKey: requestedKey) }
+    }
+
     @MainActor
     static func presentScreenRecordingPrompt() {
-        // 第一次调用时系统会弹自己的权限提示；之后只返回 false。
-        CGRequestScreenCaptureAccess()
+        // 第一次只让系统弹它自己的权限提示，不再叠一个说明窗口；
+        // 之后系统不会再弹，就由声影的说明窗口引导去系统设置。
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: requestedKey) {
+            defaults.set(true, forKey: requestedKey)
+            CGRequestScreenCaptureAccess()
+            return
+        }
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = "声影需要屏幕录制权限"
