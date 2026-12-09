@@ -97,25 +97,36 @@ func drawLabelBand(in ctx: CGContext, scale: CGFloat, centerY: CGFloat, xs: [CGF
     ctx.restoreGState()
 }
 
+/// 底：图标底板同款渐变（#2B3245 → #161A24，到 560 点为止，再往下保持最深色），上方中间叠一层亮光。
+/// 逐像素算好直接写进位图，不用 CGGradient：它会加抖动噪点，背景图压缩不下来，DMG 会大出 1 MB。
+func fillBackdrop(_ ctx: CGContext, scale: CGFloat) {
+    let top: [CGFloat] = [0x2B, 0x32, 0x45], bottom: [CGFloat] = [0x16, 0x1A, 0x24], glow: [CGFloat] = [0x5A, 0x67, 0x88]
+    let glowCenterX = Layout.window.width / 2, glowRadius: CGFloat = 360, glowAlpha: CGFloat = 0.35
+    let pixels = ctx.data!.assumingMemoryBound(to: UInt8.self)
+    for row in 0..<ctx.height {
+        let y = (CGFloat(row) + 0.5) / scale
+        let t = min(y / 560, 1)
+        let base = (0..<3).map { top[$0] + (bottom[$0] - top[$0]) * t }
+        for col in 0..<ctx.width {
+            let x = (CGFloat(col) + 0.5) / scale
+            let a = glowAlpha * max(0, 1 - hypot(x - glowCenterX, y) / glowRadius)
+            let p = pixels + row * ctx.bytesPerRow + col * 4
+            for c in 0..<3 { p[c] = UInt8((base[c] + (glow[c] - base[c]) * a).rounded()) }
+            p[3] = 255
+        }
+    }
+}
+
 func render(scale: CGFloat) -> CGImage {
     let w = Int(Layout.canvas.width * scale), h = Int(Layout.canvas.height * scale)
     let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    fillBackdrop(ctx, scale: scale)
     // 之后都用点、原点左上来画。
     ctx.translateBy(x: 0, y: CGFloat(h))
     ctx.scaleBy(x: scale, y: -scale)
     let size = Layout.window
-
-    // 底：图标底板同款渐变，上方中间加一点亮光。
-    let space = CGColorSpace(name: CGColorSpace.sRGB)
-    let base = CGGradient(colorsSpace: space, colors: [color(0x2B3245), color(0x161A24)] as CFArray,
-                          locations: [0, 1])!
-    ctx.drawLinearGradient(base, start: .zero, end: CGPoint(x: 0, y: 560), options: [.drawsAfterEndLocation])
-    let glow = CGGradient(colorsSpace: space, colors: [color(0x5A6788, 0.35), color(0x5A6788, 0)] as CFArray,
-                          locations: [0, 1])!
-    ctx.drawRadialGradient(glow, startCenter: CGPoint(x: size.width / 2, y: 0), startRadius: 0,
-                           endCenter: CGPoint(x: size.width / 2, y: 0), endRadius: 360, options: [])
 
     // 两排名字下面的光带：上排横贯两个图标；下排只在右边，左边的快捷键提示留在深色上。
     drawLabelBand(in: ctx, scale: scale, centerY: Layout.app.y + Layout.labelOffset, xs: [0, 90, 550, 640])
