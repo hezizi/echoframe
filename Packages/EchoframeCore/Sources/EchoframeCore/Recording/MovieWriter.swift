@@ -37,7 +37,7 @@ public final class MovieWriter: @unchecked Sendable {
     private var lastVideoSample: CMSampleBuffer?
     private var failureReported = false
     // 诊断：最近写入的样本和第一帧/第一块声音的格式，写入失败时一起记到日志里。
-    private let log = Logger(subsystem: "local.echoframe.app", category: "writer")
+    private let log = Logger(subsystem: "io.github.hezizi.echoframe", category: "writer")
     private var recent: [String] = []
     private var loggedVideoFormat = false
     private var loggedAudioFormat = false

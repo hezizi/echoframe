@@ -15,7 +15,7 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     private let excludedWindowNumbers: [CGWindowID]
     private let writer: MovieWriter
     private let onError: @MainActor (String) -> Void
-    private let queue = DispatchQueue(label: "local.echoframe.capture")
+    private let queue = DispatchQueue(label: "io.github.hezizi.echoframe.capture")
     private var stream: SCStream?
 
     init(selection: Selection, showsCursor: Bool, excludedWindowNumbers: [CGWindowID],

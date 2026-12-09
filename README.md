@@ -168,7 +168,7 @@ docs/superpowers/         设计文档、实现计划、验收记录
 调试时可以看声影的日志：
 
 ```bash
-/usr/bin/log stream --level info --predicate 'subsystem == "local.echoframe.app"'
+/usr/bin/log stream --level info --predicate 'subsystem == "io.github.hezizi.echoframe"'
 ```
 
 写视频出错时，日志里会有完整的错误链和最近 30 次写入的记录。

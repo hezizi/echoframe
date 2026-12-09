@@ -1,7 +1,7 @@
 // 声影公共构建设置。团队 ID 放在不入库的 Local.xcconfig 里（参考 Local.xcconfig.example）。
 #include? "Local.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = local.echoframe.app
+PRODUCT_BUNDLE_IDENTIFIER = io.github.hezizi.echoframe
 PRODUCT_NAME = Echoframe
 MACOSX_DEPLOYMENT_TARGET = 27.0
 SWIFT_VERSION = 5.0

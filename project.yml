@@ -1,6 +1,6 @@
 name: Echoframe
 options:
-  bundleIdPrefix: local.echoframe
+  bundleIdPrefix: io.github.hezizi
   deploymentTarget:
     macOS: "27.0"
 packages:

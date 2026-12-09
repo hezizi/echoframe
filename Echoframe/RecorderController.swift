@@ -10,7 +10,7 @@ final class RecorderController {
     private let statusItem: StatusItemController
     private let notifier: Notifier
     private let preferences: Preferences
-    private let log = Logger(subsystem: "local.echoframe.app", category: "recorder")
+    private let log = Logger(subsystem: "io.github.hezizi.echoframe", category: "recorder")
     /// applicationShouldTerminate 返回了 .terminateLater，等收尾完成后再回复。
     private var terminationPending = false
     private var writer: MovieWriter?
