@@ -93,3 +93,15 @@ func readsAllVideoSamples(_ asset: AVURLAsset) async throws -> Bool {
     #expect(try await asset.loadTracks(withMediaType: .video).count == 1)
     #expect(try await readsAllVideoSamples(asset))
 }
+
+/// 写入中途失败（这里用时间倒退的画面触发）时，onFailure 恰好回调一次。
+@Test func failureIsReportedOnce() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    var reports: [String] = []
+    w.onFailure = { reports.append($0) }
+    feed(w, video: 0..<0.5, audio: nil)
+    w.appendVideo(makeVideoSample(width: 320, height: 240, seconds: 0.1))   // 时间倒退
+    feed(w, video: 0.5..<1.0, audio: 0.5..<1.0)
+    #expect(reports.count == 1)
+}

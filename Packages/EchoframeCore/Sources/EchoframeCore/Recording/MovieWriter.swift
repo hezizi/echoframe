@@ -29,6 +29,10 @@ public final class MovieWriter: @unchecked Sendable {
     private let audioInput: AVAssetWriterInput
     private var startTime: CMTime?
     private var lastVideoTime: CMTime?
+    private var failureReported = false
+
+    /// 写入中途失败时回调一次（在追加样本的队列上），参数是错误说明。
+    public var onFailure: ((String) -> Void)?
 
     public init(url: URL, container: MovieContainer, width: Int, height: Int) throws {
         self.url = url
@@ -55,15 +59,22 @@ public final class MovieWriter: @unchecked Sendable {
             writer.startSession(atSourceTime: pts)
             startTime = pts
         }
-        guard writer.status == .writing, videoInput.isReadyForMoreMediaData else { return }
-        if videoInput.append(sample) { lastVideoTime = pts }
+        guard writer.status == .writing, videoInput.isReadyForMoreMediaData else { return reportFailureIfNeeded() }
+        if videoInput.append(sample) { lastVideoTime = pts } else { reportFailureIfNeeded() }
     }
 
     public func appendAudio(_ sample: CMSampleBuffer) {
-        guard let start = startTime, writer.status == .writing else { return }
+        guard let start = startTime else { return }
+        guard writer.status == .writing else { return reportFailureIfNeeded() }
         guard CMSampleBufferGetPresentationTimeStamp(sample) >= start else { return }
         guard audioInput.isReadyForMoreMediaData else { return }
-        audioInput.append(sample)
+        if !audioInput.append(sample) { reportFailureIfNeeded() }
+    }
+
+    private func reportFailureIfNeeded() {
+        guard writer.status == .failed, !failureReported else { return }
+        failureReported = true
+        onFailure?(writer.error?.localizedDescription ?? "写入录像文件失败")
     }
 
     /// 没收到过画面时删除文件并返回 nil。
