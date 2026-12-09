@@ -24,9 +24,19 @@ private let leftUpperScreen = CGRect(x: -1920, y: 982, width: 1920, height: 1080
                                        screenFrame: leftUpperScreen) == CGRect(x: -1820, y: 1962, width: 300, height: 100))
 }
 
-@Test func pixelAlignedSnapsToHalfPoints() {
-    #expect(CaptureGeometry.pixelAligned(CGRect(x: 10.3, y: 20.8, width: 100.26, height: 50.74), scale: 2)
-            == CGRect(x: 10.5, y: 21, width: 100.5, height: 50.5))
+@Test func pixelAlignedSnapsEdges() {
+    // 四条边各自对齐到半点：minX 10.3→10.5，maxX 110.56→110.5，minY 20.8→21，maxY 71.54→71.5
+    #expect(CaptureGeometry.pixelAligned(CGRect(x: 10.3, y: 20.8, width: 100.26, height: 50.74), scale: 2,
+                                         within: CGRect(x: 0, y: 0, width: 1512, height: 982))
+            == CGRect(x: 10.5, y: 21, width: 100, height: 50.5))
+}
+
+@Test func pixelAlignedStaysInsideDisplay() {
+    // 触控板给出 x = 100.25、右边贴着屏幕边缘 1512：对齐后不能超出屏幕。
+    let r = CaptureGeometry.pixelAligned(CGRect(x: 100.25, y: 0, width: 1411.75, height: 100), scale: 2,
+                                         within: CGRect(x: 0, y: 0, width: 1512, height: 982))
+    #expect(r.minX == 100.5)
+    #expect(r.maxX == 1512)
 }
 
 @Test func outputSizeAtScale2() {

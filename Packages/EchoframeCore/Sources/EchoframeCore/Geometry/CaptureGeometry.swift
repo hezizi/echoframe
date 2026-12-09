@@ -20,10 +20,12 @@ public enum CaptureGeometry {
                width: rect.width, height: rect.height)
     }
 
-    /// 原点和宽高各自四舍五入到 1/scale 点。
-    public static func pixelAligned(_ rect: CGRect, scale: CGFloat) -> CGRect {
-        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-        return CGRect(x: snap(rect.minX), y: snap(rect.minY), width: snap(rect.width), height: snap(rect.height))
+    /// 四条边各自四舍五入到 1/scale 点，并限制在 bounds（该显示器）内。
+    public static func pixelAligned(_ rect: CGRect, scale: CGFloat, within bounds: CGRect) -> CGRect {
+        func snap(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { min(max((v * scale).rounded() / scale, lo), hi) }
+        let minX = snap(rect.minX, bounds.minX, bounds.maxX), maxX = snap(rect.maxX, bounds.minX, bounds.maxX)
+        let minY = snap(rect.minY, bounds.minY, bounds.maxY), maxY = snap(rect.maxY, bounds.minY, bounds.maxY)
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     /// 视频像素尺寸：点数 × scale，向下取偶；超过 H.264 上限时等比缩小后再取偶。

@@ -47,7 +47,8 @@ final class SelectionOverlayController {
     private func confirm(_ rect: CGRect, on screen: NSScreen) {
         let scale = screen.backingScaleFactor
         onConfirm(Selection(displayID: screen.displayID,
-                            rectInDisplay: CaptureGeometry.pixelAligned(rect, scale: scale),
+                            rectInDisplay: CaptureGeometry.pixelAligned(
+                                rect, scale: scale, within: CGRect(origin: .zero, size: screen.frame.size)),
                             screenFrame: screen.frame,
                             scale: scale))
     }

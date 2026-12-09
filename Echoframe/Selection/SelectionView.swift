@@ -60,7 +60,9 @@ final class SelectionView: NSView {
     }
 
     private func drawSizeLabel(for sel: CGRect) {
-        let size = CaptureGeometry.outputPixelSize(for: sel, scale: scale)
+        // 与实际录制用同一个对齐后的选区，标签尺寸才和视频一致。
+        let aligned = CaptureGeometry.pixelAligned(sel, scale: scale, within: bounds)
+        let size = CaptureGeometry.outputPixelSize(for: aligned, scale: scale)
         let text = NSAttributedString(string: "\(size.width) × \(size.height)", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium),
             .foregroundColor: NSColor.white,
