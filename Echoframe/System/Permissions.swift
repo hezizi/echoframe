@@ -27,7 +27,7 @@ enum Permissions {
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = "声影需要屏幕录制权限"
-        alert.informativeText = "录制画面和系统声音都需要这项权限。请在「系统设置 → 隐私与安全性 → 屏幕录制」里打开「声影」。打开后，可能需要退出并重新打开声影才会生效。"
+        alert.informativeText = "录制画面和系统声音都需要这项权限。请在「系统设置 → 隐私与安全性 → 屏幕录制」里打开「声影」。打开后，可能需要退出并重新打开声影才会生效。\n\n如果「声影」已经是打开的（比如刚更新过），先把它关掉再打开。"
         alert.addButton(withTitle: "打开系统设置")
         alert.addButton(withTitle: "取消")
         if alert.runModal() == .alertFirstButtonReturn,
