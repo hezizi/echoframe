@@ -16,6 +16,8 @@ final class RecorderController {
     private var capture: CaptureSession?
     private var frameWindow: RecordingFrameWindow?
     private var clickHighlighter: ClickHighlighter?
+    private var diskTimer: Timer?
+    private let systemEvents = SystemEvents()
     private var elapsedTimer: Timer?
     private var startTask: Task<Void, Never>?
     private lazy var selectionOverlay = SelectionOverlayController(
@@ -99,6 +101,9 @@ final class RecorderController {
             ) { FileManager.default.fileExists(atPath: $0.path) }
             let size = CaptureGeometry.outputPixelSize(for: selection.rectInDisplay, scale: selection.scale)
             let writer = try MovieWriter(url: url, container: container, width: size.width, height: size.height)
+            writer.onFailure = { [weak self] message in
+                Task { @MainActor in self?.send(.stopRequested(.captureError(message))) }
+            }
 
             let frame = RecordingFrameWindow(selectionGlobalRect: CaptureGeometry.globalRect(
                 fromDisplayLocal: selection.rectInDisplay, screenFrame: selection.screenFrame))
@@ -119,6 +124,7 @@ final class RecorderController {
             self.capture = capture
             try await capture.start()
             startElapsedTimer()
+            startWatching(selection)
         } catch {
             log.error("start failed: \(error.localizedDescription, privacy: .public)")
             clickHighlighter?.stop()
@@ -136,6 +142,9 @@ final class RecorderController {
         startTask = nil
         elapsedTimer?.invalidate()
         elapsedTimer = nil
+        diskTimer?.invalidate()
+        diskTimer = nil
+        systemEvents.stop()
         await capture?.stop()
         capture = nil
         clickHighlighter?.stop()
@@ -157,6 +166,30 @@ final class RecorderController {
         writer = nil
         statusItem.showIdle()
         send(.finished(outcome))
+    }
+
+    /// 录制期间：屏幕设置变化、睡眠锁屏、磁盘不足时自动停止并保存。
+    private func startWatching(_ selection: Selection) {
+        systemEvents.onScreenParametersChanged = { [weak self] in
+            let screen = NSScreen.screens.first { $0.displayID == selection.displayID }
+            if screen == nil || screen?.frame != selection.screenFrame || screen?.backingScaleFactor != selection.scale {
+                self?.send(.stopRequested(.displayChanged))
+            }
+        }
+        systemEvents.onSleepOrLock = { [weak self] in self?.send(.stopRequested(.sleepOrLock)) }
+        systemEvents.start()
+
+        let timer = Timer(timeInterval: DiskPolicy.checkInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let free = DiskSpace.availableBytes(at: self.outputDirectory)
+                if !DiskPolicy.hasEnoughSpace(availableBytes: free) {
+                    self.send(.stopRequested(.diskFull))
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        diskTimer = timer
     }
 
     private func startElapsedTimer() {
