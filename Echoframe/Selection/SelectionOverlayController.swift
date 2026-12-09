@@ -25,7 +25,10 @@ final class SelectionOverlayController {
             view.scale = screen.backingScaleFactor
             view.onBeginDrag = { [weak self, weak view] in self?.clearSelections(except: view) }
             view.onCancel = { [weak self] in self?.onCancel() }
-            view.onConfirm = { [weak self] rect in self?.confirm(rect, on: screen) }
+            view.onConfirm = { [weak self, weak view, weak window] rect in
+                guard let view, let window else { return }
+                self?.confirm(rect, in: view, window: window, on: screen)
+            }
             window.contentView = view
             window.orderFrontRegardless()
             overlays.append((screen, window, view))
@@ -50,11 +53,15 @@ final class SelectionOverlayController {
         }
     }
 
-    private func confirm(_ rect: CGRect, on screen: NSScreen) {
+    /// 视图坐标 → 窗口 → 全局屏幕坐标 → 显示器内坐标，用 CaptureGeometry 里有测试的换算，
+    /// 不依赖"遮罩窗口正好盖满屏幕"这个假设。
+    private func confirm(_ rect: CGRect, in view: SelectionView, window: NSWindow, on screen: NSScreen) {
         let scale = screen.backingScaleFactor
+        let global = window.convertToScreen(view.convert(rect, to: nil))
+        let local = CaptureGeometry.displayLocalRect(fromGlobal: global, screenFrame: screen.frame)
         onConfirm(Selection(displayID: screen.displayID,
                             rectInDisplay: CaptureGeometry.pixelAligned(
-                                rect, scale: scale, within: CGRect(origin: .zero, size: screen.frame.size)),
+                                local, scale: scale, within: CGRect(origin: .zero, size: screen.frame.size)),
                             screenFrame: screen.frame,
                             scale: scale))
     }
