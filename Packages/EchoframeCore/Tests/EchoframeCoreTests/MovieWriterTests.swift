@@ -1,0 +1,95 @@
+import AVFoundation
+import Foundation
+import Testing
+@testable import EchoframeCore
+import EchoframeTestSupport
+
+private func tempURL(_ ext: String) throws -> URL {
+    let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir.appending(path: "test.\(ext)")
+}
+
+/// 按时间顺序交错追加：视频 60 帧/秒覆盖 [videoFrom, videoTo)，音频每块 1024 帧覆盖 [audioFrom, audioTo)。
+/// 按真实时间节奏送样本，和屏幕录制实际交付的节奏一致（实时模式下送得太快，编码器会丢样本）。
+private func feed(_ w: MovieWriter, width: Int = 320, height: Int = 240,
+                  video: Range<Double>?, audio: Range<Double>?) {
+    var events: [(Double, Bool)] = []
+    if let v = video {
+        var t = v.lowerBound
+        while t < v.upperBound - 1e-9 { events.append((t, true)); t += 1.0 / 60 }
+    }
+    if let a = audio {
+        var t = a.lowerBound
+        while t < a.upperBound - 1e-9 { events.append((t, false)); t += 1024.0 / 48_000 }
+    }
+    let sorted = events.sorted(by: { $0.0 < $1.0 })
+    let origin = Date().timeIntervalSinceReferenceDate - (sorted.first?.0 ?? 0)
+    for (t, isVideo) in sorted {
+        let wait = origin + t - Date().timeIntervalSinceReferenceDate
+        if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+        if isVideo { w.appendVideo(makeVideoSample(width: width, height: height, seconds: t)) }
+        else { w.appendAudio(makeAudioSample(seconds: t, frameCount: 1024)) }
+    }
+}
+
+func readsAllVideoSamples(_ asset: AVURLAsset) async throws -> Bool {
+    let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    reader.add(output)
+    reader.startReading()
+    while output.copyNextSampleBuffer() != nil {}
+    return reader.status == .completed
+}
+
+@Test func writesVideoAndAudioTracks() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    feed(w, video: 0..<2, audio: 0..<2)
+    let result = try #require(try await w.finish())
+    #expect(abs(result.duration - 2.0) <= 0.05)
+
+    let asset = AVURLAsset(url: url)
+    let videoTracks = try await asset.loadTracks(withMediaType: .video)
+    let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+    #expect(videoTracks.count == 1)
+    #expect(audioTracks.count == 1)
+    #expect(try await videoTracks[0].load(.naturalSize) == CGSize(width: 320, height: 240))
+    #expect(abs(try await asset.load(.duration).seconds - 2.0) <= 0.05)
+}
+
+@Test func dropsAudioBeforeFirstVideo() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    feed(w, video: 1..<2, audio: 0..<2)
+    _ = try await w.finish()
+
+    let asset = AVURLAsset(url: url)
+    #expect(abs(try await asset.load(.duration).seconds - 1.0) <= 0.05)
+    let audio = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+    let range = try await audio.load(.timeRange)
+    #expect(range.start.seconds >= 0)
+    #expect(range.duration.seconds <= 1.05)
+}
+
+@Test func noVideoMeansNoFile() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    feed(w, video: nil, audio: 0..<1)
+    let result = try await w.finish()
+    #expect(result == nil)
+    #expect(FileManager.default.fileExists(atPath: url.path) == false)
+}
+
+@Test func videoOnlyIsPlayable() async throws {
+    let url = try tempURL("mp4")
+    let w = try MovieWriter(url: url, container: .mp4, width: 320, height: 240)
+    feed(w, video: 0..<1, audio: nil)
+    _ = try await w.finish()
+
+    let asset = AVURLAsset(url: url)
+    #expect(abs(try await asset.load(.duration).seconds - 1.0) <= 0.05)
+    #expect(try await asset.loadTracks(withMediaType: .video).count == 1)
+    #expect(try await readsAllVideoSamples(asset))
+}
