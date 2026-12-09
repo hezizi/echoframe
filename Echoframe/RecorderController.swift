@@ -15,6 +15,7 @@ final class RecorderController {
     private var writer: MovieWriter?
     private var capture: CaptureSession?
     private var frameWindow: RecordingFrameWindow?
+    private var clickHighlighter: ClickHighlighter?
     private var elapsedTimer: Timer?
     private var startTask: Task<Void, Never>?
     private lazy var selectionOverlay = SelectionOverlayController(
@@ -102,6 +103,12 @@ final class RecorderController {
             let frame = RecordingFrameWindow(selectionGlobalRect: CaptureGeometry.globalRect(
                 fromDisplayLocal: selection.rectInDisplay, screenFrame: selection.screenFrame))
             frame.show()
+            if preferences.demoMode {
+                // 圆圈窗口不放进排除列表：它必须被录进视频。
+                let highlighter = ClickHighlighter(selectionGlobalRect: frame.selectionGlobalRect)
+                highlighter.start()
+                clickHighlighter = highlighter
+            }
             let capture = CaptureSession(
                 selection: selection, showsCursor: preferences.demoMode,
                 excludedWindowNumbers: [frame.windowNumber], writer: writer,
@@ -114,6 +121,8 @@ final class RecorderController {
             startElapsedTimer()
         } catch {
             log.error("start failed: \(error.localizedDescription, privacy: .public)")
+            clickHighlighter?.stop()
+            clickHighlighter = nil
             frameWindow?.close()
             frameWindow = nil
             capture = nil
@@ -129,6 +138,8 @@ final class RecorderController {
         elapsedTimer = nil
         await capture?.stop()
         capture = nil
+        clickHighlighter?.stop()
+        clickHighlighter = nil
         frameWindow?.close()
         frameWindow = nil
 

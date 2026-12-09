@@ -5,8 +5,10 @@ import AppKit
 final class RecordingFrameWindow {
     private static let outset: CGFloat = 4
     private let window: OverlayWindow
+    let selectionGlobalRect: CGRect
 
     init(selectionGlobalRect rect: CGRect) {
+        selectionGlobalRect = rect
         let frame = rect.insetBy(dx: -Self.outset, dy: -Self.outset)
         window = OverlayWindow(frame: frame, acceptsMouse: false)
         window.contentView = DashedBorderView(frame: CGRect(origin: .zero, size: frame.size))
