@@ -5,3 +5,4 @@ Echoframe/Info.plist
 build/
 Packages/EchoframeCore/.build/
 Config/Local.xcconfig
+Packages/EchoframeCore/.swiftpm/
