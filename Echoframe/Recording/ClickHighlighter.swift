@@ -56,6 +56,7 @@ final class ClickHighlighter {
         func circle(_ d: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: -d / 2, y: -d / 2, width: d, height: d), transform: nil) }
 
         let ring = CAShapeLayer()
+        ring.contentsScale = window.backingScaleFactor   // Retina 上按实际像素绘制，录进视频不发虚
         ring.position = point
         ring.path = circle(Self.endDiameter)
         ring.lineWidth = Self.lineWidth
