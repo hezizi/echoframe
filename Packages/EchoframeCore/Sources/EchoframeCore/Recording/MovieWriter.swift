@@ -1,6 +1,8 @@
-// 崩溃恢复实测（CrashRecoveryTests，2026-12-09，macOS 27.2）：
-// 录到第 12 秒被 SIGKILL 后，.mp4 和 .mov 都能播放，时长都是 10.1 秒（只丢最后一段未落盘的部分）。
-// 因此录制直接写最终的 .mp4，不需要先写 .mov 再转换（不需要 Remuxer）。
+// 容器选择（2026-12-09，macOS 27.2）：
+// - 崩溃恢复实测（CrashRecoveryTests）：录到第 12 秒被 SIGKILL 后，.mp4 和 .mov 都能播放 10.1 秒。
+// - 但真实录屏时，分段写 .mp4 会间歇性失败（CoreMedia MovieHeaderMaker err=-16341，在落盘点或收尾时），
+//   合成数据复现不出来；其他项目也报告过硬件 H.264 + 分段 MP4 的同一错误，分段 .mov 正常。
+// 因此录制时写分段 .mov，停止后用 Remuxer 无损转成 .mp4（设计文档 5.3 预留的退路）。
 import AVFoundation
 import os
 
@@ -22,7 +24,7 @@ public struct MovieWriterResult: Sendable, Equatable {
 /// - 输入暂时不接收数据时，直接丢弃该样本。
 public final class MovieWriter: @unchecked Sendable {
     /// 录制时写入的容器（由崩溃恢复测试决定，见文件顶部注释）。
-    public static let recordingContainer: MovieContainer = .mp4
+    public static let recordingContainer: MovieContainer = .mov
 
     private let url: URL
     private let writer: AVAssetWriter

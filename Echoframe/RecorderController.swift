@@ -14,6 +14,8 @@ final class RecorderController {
     /// applicationShouldTerminate 返回了 .terminateLater，等收尾完成后再回复。
     private var terminationPending = false
     private var writer: MovieWriter?
+    /// 最终交给用户的 .mp4（录制时写同名 .mov，停止后转换）。
+    private var finalURL: URL?
     private var capture: CaptureSession?
     private var frameWindow: RecordingFrameWindow?
     private var clickHighlighter: ClickHighlighter?
@@ -98,11 +100,14 @@ final class RecorderController {
         do {
             try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
             let container = MovieWriter.recordingContainer
-            let url = RecordingNaming.uniqueFileURL(
+            let exists = { (u: URL) in FileManager.default.fileExists(atPath: u.path) }
+            let mp4 = RecordingNaming.uniqueFileURL(
                 in: outputDirectory,
                 baseName: RecordingNaming.baseName(for: Date(), timeZone: .current),
-                pathExtension: container.rawValue
-            ) { FileManager.default.fileExists(atPath: $0.path) }
+                pathExtension: "mp4"
+            ) { exists($0) || exists($0.deletingPathExtension().appendingPathExtension(container.rawValue)) }
+            let url = mp4.deletingPathExtension().appendingPathExtension(container.rawValue)
+            finalURL = mp4
             let size = CaptureGeometry.outputPixelSize(for: selection.rectInDisplay, scale: selection.scale)
             let writer = try MovieWriter(url: url, container: container, width: size.width, height: size.height)
             writer.onFailure = { [weak self] message in
@@ -169,7 +174,7 @@ final class RecorderController {
         if let writer {
             do {
                 if let result = try await writer.finish(endTime: stopTime) {
-                    outcome.fileURL = result.url
+                    outcome.fileURL = await deliverable(from: result.url)
                     outcome.duration = result.duration
                 }
             } catch {
@@ -177,6 +182,7 @@ final class RecorderController {
             }
         }
         writer = nil
+        finalURL = nil
         statusItem.showIdle()
         send(.finished(outcome))
     }
@@ -203,6 +209,18 @@ final class RecorderController {
         }
         RunLoop.main.add(timer, forMode: .common)
         diskTimer = timer
+    }
+
+    /// 录制写的是 .mov 时转成 .mp4；转换失败就把能播放的 .mov 交给用户。
+    private func deliverable(from recorded: URL) async -> URL {
+        guard let finalURL, recorded != finalURL else { return recorded }
+        do {
+            try await Remuxer.remuxToMP4(from: recorded, to: finalURL)
+            return finalURL
+        } catch {
+            log.error("remux failed: \(error.localizedDescription, privacy: .public)")
+            return recorded
+        }
     }
 
     private func startElapsedTimer() {
