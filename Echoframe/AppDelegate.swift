@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Permissions.noteIfAlreadyGranted()
+        Permissions.requestIfRelaunched()
         let preferences = Preferences()
         let notifier = Notifier()
         statusItem = StatusItemController(
