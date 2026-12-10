@@ -190,6 +190,7 @@ Packages/EchoframeCore/   不依赖界面的逻辑，全部有单元测试
   Output/                 文件命名、编码参数、通知文案、磁盘阈值
   Recording/              MovieWriter（写视频）、Remuxer（MOV 转 MP4）
   State/                  录制状态机
+  Permission/             没有屏幕录制权限时的提示步骤
   Icon/                   图标图形（菜单栏和 App 图标共用）
 Echoframe/                AppKit 应用
   MenuBar/                菜单栏图标和菜单
